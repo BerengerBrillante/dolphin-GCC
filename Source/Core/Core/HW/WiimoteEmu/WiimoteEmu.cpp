@@ -4,6 +4,7 @@
 #include "Core/HW/WiimoteEmu/WiimoteEmu.h"
 
 #include <algorithm>
+#include <cmath>
 #include <fstream>
 #include <memory>
 #include <optional>
@@ -226,6 +227,11 @@ Wiimote::Wiimote(const unsigned int index) : m_index(index), m_bt_device_index(i
 
   // i18n: "Point" refers to the action of pointing a Wii Remote.
   groups.emplace_back(m_ir = new ControllerEmu::Cursor(IR_GROUP, _trans("Point")));
+  m_ir->AddSetting(&m_independent_pointer_setting,
+                   {_trans("Independent of Motion"), nullptr,
+                    _trans("Keeps the pointer in place when the accelerometer and gyroscope inputs "
+                           "change, and the other way around.")},
+                   false);
   groups.emplace_back(m_shake = new ControllerEmu::Shake(_trans("Shake")));
   groups.emplace_back(m_tilt = new ControllerEmu::Tilt(_trans("Tilt")));
   groups.emplace_back(m_swing = new ControllerEmu::Force(_trans("Swing")));
@@ -829,12 +835,41 @@ void Wiimote::StepDynamics()
   EmulateShake(&m_shake_state, m_shake, 1.f / ::Wiimote::UPDATE_FREQ);
   EmulateIMUCursor(&m_imu_cursor_state, m_imu_ir, m_imu_accelerometer, m_imu_gyroscope,
                    1.f / ::Wiimote::UPDATE_FREQ);
+  UpdatePointerRoll();
+}
+
+bool Wiimote::IsPointerIndependent() const
+{
+  return m_independent_pointer_setting.GetValue() && m_imu_accelerometer->AreInputsBound();
+}
+
+void Wiimote::UpdatePointerRoll()
+{
+  // This has to follow what games do, otherwise the pointer moves while the Wii Remote is shaken:
+  // the direction of gravity is smoothed, and the further the acceleration is from 1 g, the less it
+  // counts.
+  constexpr float SMOOTHING = 0.05f;
+
+  const Common::Vec3 accel = GetTotalAcceleration() / float(GRAVITY_ACCELERATION);
+  const Common::Vec2 up(accel.x, accel.z);
+  const float length = up.Length();
+  if (length == 0.0f || length >= 2.0f)
+    return;
+
+  const float weight = length > 1.0f ? 2.0f - length : length;
+  const Common::Vec2 new_up =
+      m_pointer_up + (up / length - m_pointer_up) * (weight * weight * SMOOTHING);
+  const float new_length = new_up.Length();
+  if (new_length > 0.0f)
+    m_pointer_up = new_up / new_length;
 }
 
 Common::Vec3 Wiimote::GetAcceleration(Common::Vec3 extra_acceleration) const
 {
-  Common::Vec3 accel = GetOrientation() * GetTransformation().Transform(
-                                              m_swing_state.acceleration + extra_acceleration, 0);
+  const Common::Matrix44 transformation =
+      GetTransformation(Common::Matrix33::Identity(), !IsPointerIndependent());
+  Common::Vec3 accel = GetOrientation() *
+                       transformation.Transform(m_swing_state.acceleration + extra_acceleration, 0);
 
   // Our shake effects have never been affected by orientation. Should they be?
   accel += m_shake_state.acceleration;
@@ -844,21 +879,26 @@ Common::Vec3 Wiimote::GetAcceleration(Common::Vec3 extra_acceleration) const
 
 Common::Vec3 Wiimote::GetAngularVelocity(Common::Vec3 extra_angular_velocity) const
 {
+  const Common::Vec3 point_angular_velocity =
+      IsPointerIndependent() ? Common::Vec3{} : m_point_state.angular_velocity;
   return GetOrientation() * (m_tilt_state.angular_velocity + m_swing_state.angular_velocity +
-                             m_point_state.angular_velocity + extra_angular_velocity);
+                             point_angular_velocity + extra_angular_velocity);
 }
 
-Common::Matrix44 Wiimote::GetTransformation(const Common::Matrix33& extra_rotation) const
+Common::Matrix44 Wiimote::GetTransformation(const Common::Matrix33& extra_rotation,
+                                            bool include_point) const
 {
   // Includes positional and rotational effects of:
   // Point, Swing, Tilt, Shake
 
+  const MotionState point_state = include_point ? m_point_state : MotionState{};
+
   // TODO: Think about and clean up matrix order + make nunchuk match.
   return Common::Matrix44::Translate(-m_shake_state.position) *
          Common::Matrix44::FromMatrix33(extra_rotation * GetRotationalMatrix(-m_tilt_state.angle) *
-                                        GetRotationalMatrix(-m_point_state.angle) *
+                                        GetRotationalMatrix(-point_state.angle) *
                                         GetRotationalMatrix(-m_swing_state.angle)) *
-         Common::Matrix44::Translate(-m_swing_state.position - m_point_state.position);
+         Common::Matrix44::Translate(-m_swing_state.position - point_state.position);
 }
 
 Common::Quaternion Wiimote::GetOrientation() const
@@ -952,6 +992,17 @@ Common::Vec3 Wiimote::GetTotalAngularVelocity() const
 
 Common::Matrix44 Wiimote::GetTotalTransformation() const
 {
+  if (IsPointerIndependent())
+  {
+    // Games use the accelerometer to find out how the Wii Remote is rolled, and rotate what the
+    // camera sees accordingly. The camera has to be rolled just as much for the pointer to stay
+    // put. Other movements, like shaking, are left out.
+    const float roll = std::atan2(m_pointer_up.x, m_pointer_up.y);
+    return Common::Matrix44::FromMatrix33(Common::Matrix33::RotateY(roll) *
+                                          GetRotationalMatrix(-m_point_state.angle)) *
+           Common::Matrix44::Translate(-m_point_state.position);
+  }
+
   return GetTransformation(Common::Matrix33::FromQuaternion(
       m_imu_cursor_state.rotation *
       Common::Quaternion::RotateX(m_imu_cursor_state.recentered_pitch)));

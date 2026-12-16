@@ -32,6 +32,7 @@
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 #include "InputCommon/InputConfig.h"
 #include "VideoCommon/OnScreenDisplay.h"
+#include "VideoCommon/PerformanceMetrics.h"
 #include "VideoCommon/VideoConfig.h"
 
 namespace HotkeyScheduler
@@ -39,6 +40,8 @@ namespace HotkeyScheduler
 namespace
 {
 constexpr int POLL_INTERVAL_MS = 5;
+constexpr auto SPEED_OSD_INTERVAL = std::chrono::milliseconds(500);
+constexpr u32 SPEED_OSD_DURATION_MS = 1000;
 
 std::thread s_thread;
 Common::Flag s_stop_requested;
@@ -103,6 +106,26 @@ void ShowEmulationSpeedOSD()
                       fmt::format("Speed Limit: {}%", std::lround(emulation_speed * 100.f)));
 }
 
+// Shows how fast the game actually runs while the speed limit is disabled, since this depends on
+// what the device can do.
+void UpdateFastForwardOSD(Core::System& system)
+{
+  static std::chrono::steady_clock::time_point s_last_update;
+
+  if (!Core::GetIsThrottlerTempDisabled() || Core::GetState(system) != Core::State::Running)
+    return;
+
+  const auto now = std::chrono::steady_clock::now();
+  if (now - s_last_update < SPEED_OSD_INTERVAL)
+    return;
+
+  s_last_update = now;
+  OSD::AddTypedMessage(
+      OSD::MessageType::FastForward,
+      fmt::format("Fast Forward: {}%", std::lround(system.GetPerfMetrics().GetSpeed() * 100.0)),
+      SPEED_OSD_DURATION_MS);
+}
+
 void ShowInternalResolutionOSD(int new_efb_scale)
 {
   switch (new_efb_scale)
@@ -140,9 +163,8 @@ void HandleEmulationSpeedHotkeys()
   {
     const bool unlimited = !Core::GetIsThrottlerTempDisabled();
     Core::SetIsThrottlerTempDisabled(unlimited);
-    if (unlimited)
-      OSD::AddMessage("Speed Limit: Unlimited");
-    else
+    // While the speed is unlimited, UpdateFastForwardOSD shows a message.
+    if (!unlimited)
       ShowEmulationSpeedOSD();
   }
 
@@ -286,6 +308,7 @@ void Run()
 
     HandleGeneralHotkeys();
     HandleEmulationSpeedHotkeys();
+    UpdateFastForwardOSD(system);
     HandleVolumeHotkeys(system);
     HandleGraphicsHotkeys();
     HandleStateHotkeys(system);

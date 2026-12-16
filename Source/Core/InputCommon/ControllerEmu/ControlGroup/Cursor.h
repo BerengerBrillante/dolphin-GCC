@@ -4,6 +4,7 @@
 #pragma once
 
 #include <chrono>
+#include <optional>
 #include <string>
 
 #include "InputCommon/ControllerEmu/ControlGroup/ControlGroup.h"
@@ -42,8 +43,15 @@ public:
 
   void SetRelativeInput(bool enabled);
 
+  // The current position with relative input, where 1 is the edge of the screen. The state lock of
+  // the controller must be held.
+  StateData GetPosition() const { return m_state; }
+
 private:
   Cursor::StateData UpdateState(Cursor::ReshapeData input);
+  static void ApplyPositionOverride(std::optional<ControlState> position,
+                                    std::optional<ControlState>* last_position,
+                                    ControlState* state);
 
   // This is used to reduce the cursor speed for relative input
   // to something that makes sense with the default range.
@@ -54,6 +62,9 @@ private:
 
   // Not adjusted by width/height/center:
   StateData m_state;
+
+  std::optional<ControlState> m_last_x_override;
+  std::optional<ControlState> m_last_y_override;
 
   // Adjusted:
   StateData m_prev_result;

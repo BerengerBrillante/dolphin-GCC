@@ -42,6 +42,12 @@ class EmulatedController private constructor(private val pointer: Long) : Contro
     /** Goes back to the mapping saved on disk, or to the default one if there is none. */
     external fun loadSavedSettings()
 
+    /** Increases every time the mappings of this kind of controller are reloaded from disk. */
+    external fun getConfigLoadCount(): Int
+
+    /** Whether the current game uses an input profile of its own for this controller. */
+    external fun hasGameProfile(controllerIndex: Int): Boolean
+
     external fun loadProfile(path: String)
 
     external fun saveProfile(path: String)
@@ -56,19 +62,18 @@ class EmulatedController private constructor(private val pointer: Long) : Contro
         @JvmStatic
         external fun getGcPad(controllerIndex: Int): EmulatedController
 
-        /** Increases every time the mappings of the GameCube ports are reloaded from disk. */
-        @JvmStatic
-        external fun getGcPadLoadCount(): Int
-
-        /** Whether the current game uses an input profile of its own for this GameCube port. */
-        @JvmStatic
-        external fun hasGameProfile(controllerIndex: Int): Boolean
-
         @JvmStatic
         external fun getGcKeyboard(controllerIndex: Int): EmulatedController
 
         @JvmStatic
         external fun getWiimote(controllerIndex: Int): EmulatedController
+
+        /**
+         * The position of the emulated pointer with relative input, as x and y from -1 to 1. Up is
+         * positive.
+         */
+        @JvmStatic
+        external fun getWiimotePointerPosition(controllerIndex: Int): DoubleArray
 
         @JvmStatic
         external fun getHotkeys(): EmulatedController

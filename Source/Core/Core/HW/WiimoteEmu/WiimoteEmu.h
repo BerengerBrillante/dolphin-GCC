@@ -201,7 +201,12 @@ private:
   // Used for simulating camera data and for rotating acceleration data.
   // Does not include orientation transformations.
   Common::Matrix44
-  GetTransformation(const Common::Matrix33& extra_rotation = Common::Matrix33::Identity()) const;
+  GetTransformation(const Common::Matrix33& extra_rotation = Common::Matrix33::Identity(),
+                    bool include_point = true) const;
+
+  // Whether the emulated pointer and the motion sensors don't affect each other.
+  bool IsPointerIndependent() const;
+  void UpdatePointerRoll();
 
   // Returns the world rotation from the effects of sideways/upright settings.
   Common::Quaternion GetOrientation() const;
@@ -304,6 +309,7 @@ private:
   ControllerEmu::SettingValue<bool> m_upright_setting;
   ControllerEmu::SettingValue<double> m_battery_setting;
   ControllerEmu::SubscribableSettingValue<bool> m_motion_plus_setting;
+  ControllerEmu::SettingValue<bool> m_independent_pointer_setting;
   ControllerEmu::SettingValue<double> m_fov_x_setting;
   ControllerEmu::SettingValue<double> m_fov_y_setting;
 
@@ -346,5 +352,8 @@ private:
   PositionalState m_shake_state;
 
   IMUCursorState m_imu_cursor_state;
+
+  // The direction of "up" around the pointing axis, only used if the pointer is independent.
+  Common::Vec2 m_pointer_up{0, 1};
 };
 }  // namespace WiimoteEmu

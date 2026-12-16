@@ -301,6 +301,8 @@ class EmulationActivity : AppCompatActivity(), ThemeProvider {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         if (hasFocus) {
             enableFullscreenImmersive()
+        } else {
+            GccVirtualPads.cancelTypeShortcut()
         }
     }
 
@@ -335,7 +337,13 @@ class EmulationActivity : AppCompatActivity(), ThemeProvider {
 
     override fun onStart() {
         super.onStart()
-        GccVirtualPads.setEmulationVisible(true)
+        GccVirtualPads.setEmulationVisible(true) { gameId ->
+            if (gameId != lastWiiGame) {
+                lastWiiGame = gameId
+                onWiiTypeChanged()
+                showWiiType()
+            }
+        }
     }
 
     override fun onStop() {
@@ -519,6 +527,7 @@ class EmulationActivity : AppCompatActivity(), ThemeProvider {
             MENU_ACTION_ADJUST_SCALE -> adjustScale()
             MENU_ACTION_CHOOSE_CONTROLLER -> chooseController()
             MENU_ACTION_REFRESH_WIIMOTES -> NativeLibrary.RefreshWiimotes()
+            MENU_ACTION_GCC_WII_TYPE -> chooseWiiType()
             MENU_ACTION_PAUSE_EMULATION -> {
                 hasUserPausedEmulation = true
                 NativeLibrary.PauseEmulation(false)
@@ -579,6 +588,11 @@ class EmulationActivity : AppCompatActivity(), ThemeProvider {
 
     // Gets button presses
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        GccVirtualPads.handleKeyEvent(event) {
+            onWiiTypeChanged()
+            showWiiType()
+        }
+
         if (!menuVisible) {
             if (ControllerInterface.dispatchKeyEvent(event)) {
                 return true
@@ -737,7 +751,8 @@ class EmulationActivity : AppCompatActivity(), ThemeProvider {
     }
 
     private fun chooseDoubleTapButton() {
-        val currentValue = IntSetting.MAIN_DOUBLE_TAP_BUTTON.int
+        val currentValue =
+            GccVirtualPads.getDoubleTapButton() ?: IntSetting.MAIN_DOUBLE_TAP_BUTTON.int
 
         val buttonList =
             if (InputOverlay.configuredControllerType == InputOverlay.OVERLAY_WIIMOTE_CLASSIC) R.array.doubleTapWithClassic else R.array.doubleTap
@@ -753,10 +768,10 @@ class EmulationActivity : AppCompatActivity(), ThemeProvider {
 
         MaterialAlertDialogBuilder(this)
             .setSingleChoiceItems(buttonList, checkedItem) { _: DialogInterface?, which: Int ->
-                IntSetting.MAIN_DOUBLE_TAP_BUTTON.setInt(
-                    settings,
-                    InputOverlayPointer.DOUBLE_TAP_OPTIONS[which]
-                )
+                val button = InputOverlayPointer.DOUBLE_TAP_OPTIONS[which]
+                if (!GccVirtualPads.setDoubleTapButton(button)) {
+                    IntSetting.MAIN_DOUBLE_TAP_BUTTON.setInt(settings, button)
+                }
                 emulationFragment?.initInputPointer()
             }
             .setPositiveButton(R.string.ok, null)
@@ -908,6 +923,43 @@ class EmulationActivity : AppCompatActivity(), ThemeProvider {
                 R.string.emulation_more_controller_settings
             ) { _: DialogInterface?, _: Int -> SettingsActivity.launch(this, MenuTag.SETTINGS) }
             .show()
+    }
+
+    private fun chooseWiiType() {
+        val types = GccVirtualPads.WiiType.entries
+        val builder = MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.gcc_wii_type)
+            .setSingleChoiceItems(
+                types.map { getString(it.label) }.toTypedArray(),
+                GccVirtualPads.getWiiType().ordinal
+            ) { _: DialogInterface?, indexSelected: Int ->
+                GccVirtualPads.setWiiType(types[indexSelected])
+                onWiiTypeChanged()
+            }
+            .setPositiveButton(R.string.ok, null)
+            .setNeutralButton(R.string.gcc_pointer_calibration) { _, _ ->
+                if (GccVirtualPads.canCalibratePointer()) {
+                    closeSubmenu()
+                    closeMenu()
+                    emulationFragment?.startPointerCalibration()
+                } else {
+                    Toast.makeText(
+                        this, R.string.gcc_pointer_calibration_unavailable, Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        builder.show()
+    }
+
+    // The last game for which the kind of controller was shown.
+    private var lastWiiGame: String? = null
+
+    private fun showWiiType() =
+        Toast.makeText(this, GccVirtualPads.getWiiType().label, Toast.LENGTH_SHORT).show()
+
+    private fun onWiiTypeChanged() {
+        // The touch controls depend on the extension which is attached
+        emulationFragment?.refreshInputOverlay()
     }
 
     private fun setIRMode() {
@@ -1115,6 +1167,7 @@ class EmulationActivity : AppCompatActivity(), ThemeProvider {
         const val MENU_ACTION_INFINITY_BASE = 37
         const val MENU_ACTION_LATCHING_CONTROLS = 38
         const val MENU_ACTION_RESET = 39;
+        const val MENU_ACTION_GCC_WII_TYPE = 40
 
         init {
             buttonsActionsMap.apply {

@@ -1516,6 +1516,10 @@ class SettingsFragmentPresenter(
                 MenuTag.getGCPadMenuTag(3)
             )
         )
+        addGccVirtualPadsSetting(sl)
+    }
+
+    private fun addGccVirtualPadsSetting(sl: ArrayList<SettingsItem>) {
         val gccVirtualPads = BooleanSetting.MAIN_GCC_VIRTUAL_PADS
         sl.add(
             SwitchSetting(
@@ -1601,6 +1605,7 @@ class SettingsFragmentPresenter(
                 IntSetting.WIIMOTE_BB_SOURCE.setInt(settings, if (newValue) 2 else 0)
             }
         }, R.string.real_balance_board, 0))
+        addGccVirtualPadsSetting(sl)
     }
 
     private fun addGraphicsSettings(sl: ArrayList<SettingsItem>) {

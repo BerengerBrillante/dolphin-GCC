@@ -23,6 +23,7 @@ import org.dolphinemu.dolphinemu.NativeLibrary
 import org.dolphinemu.dolphinemu.NativeLibrary.ButtonType
 import org.dolphinemu.dolphinemu.R
 import org.dolphinemu.dolphinemu.features.input.model.InputMappingBooleanSetting
+import org.dolphinemu.dolphinemu.features.input.model.GccVirtualPads
 import org.dolphinemu.dolphinemu.features.input.model.InputOverrider
 import org.dolphinemu.dolphinemu.features.input.model.InputOverrider.ControlId
 import org.dolphinemu.dolphinemu.features.input.model.controlleremu.EmulatedController
@@ -91,7 +92,8 @@ class InputOverlay(context: Context?, attrs: AttributeSet?) : SurfaceView(contex
         if (!NativeLibrary.IsEmulatingWii())
             return
 
-        var doubleTapButton = IntSetting.MAIN_DOUBLE_TAP_BUTTON.int
+        var doubleTapButton =
+            GccVirtualPads.getDoubleTapButton() ?: IntSetting.MAIN_DOUBLE_TAP_BUTTON.int
 
         if (configuredControllerType != OVERLAY_WIIMOTE_CLASSIC &&
             doubleTapButton == ButtonType.CLASSIC_BUTTON_A

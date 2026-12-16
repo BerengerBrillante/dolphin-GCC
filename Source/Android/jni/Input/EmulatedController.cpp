@@ -8,7 +8,6 @@
 
 #include <fmt/format.h>
 
-#include "Common/Assert.h"
 #include "Common/FileUtil.h"
 #include "Common/IniFile.h"
 #include "Core/ConfigManager.h"
@@ -18,6 +17,7 @@
 #include "Core/HW/WiimoteEmu/WiimoteEmu.h"
 #include "Core/HotkeyManager.h"
 #include "InputCommon/ControllerEmu/ControlGroup/Attachments.h"
+#include "InputCommon/ControllerEmu/ControlGroup/Cursor.h"
 #include "InputCommon/ControllerEmu/ControllerEmu.h"
 #include "InputCommon/ControllerInterface/ControllerInterface.h"
 #include "InputCommon/InputConfig.h"
@@ -139,12 +139,10 @@ JNIEXPORT void JNICALL
 Java_org_dolphinemu_dolphinemu_features_input_model_controlleremu_EmulatedController_loadSavedSettings(
     JNIEnv* env, jobject obj)
 {
-  // Only GameCube controllers are supported.
   ControllerEmu::EmulatedController* controller = EmulatedControllerFromJava(env, obj);
-  ASSERT(controller->GetConfig() == Pad::GetConfig());
 
   Common::IniFile ini;
-  ini.Load(File::GetUserPath(D_CONFIG_IDX) + "GCPadNew.ini");
+  ini.Load(File::GetUserPath(D_CONFIG_IDX) + controller->GetConfig()->GetIniName() + ".ini");
 
   if (ini.Exists(controller->GetName()))
   {
@@ -152,7 +150,7 @@ Java_org_dolphinemu_dolphinemu_features_input_model_controlleremu_EmulatedContro
     controller->SetDefaultDevice("");
     controller->LoadConfig(ini.GetOrCreateSection(controller->GetName()));
   }
-  else if (controller == Pad::GetConfig()->GetController(0))
+  else if (controller == controller->GetConfig()->GetController(0))
   {
     controller->LoadDefaults(g_controller_interface);
   }
@@ -224,15 +222,15 @@ Java_org_dolphinemu_dolphinemu_features_input_model_controlleremu_EmulatedContro
 }
 
 JNIEXPORT jint JNICALL
-Java_org_dolphinemu_dolphinemu_features_input_model_controlleremu_EmulatedController_getGcPadLoadCount(
-    JNIEnv*, jclass)
+Java_org_dolphinemu_dolphinemu_features_input_model_controlleremu_EmulatedController_getConfigLoadCount(
+    JNIEnv* env, jobject obj)
 {
-  return Pad::GetConfig()->GetLoadCount();
+  return EmulatedControllerFromJava(env, obj)->GetConfig()->GetLoadCount();
 }
 
 JNIEXPORT jboolean JNICALL
 Java_org_dolphinemu_dolphinemu_features_input_model_controlleremu_EmulatedController_hasGameProfile(
-    JNIEnv* env, jclass, jint controller_index)
+    JNIEnv* env, jobject obj, jint controller_index)
 {
   // This has to match InputConfig::LoadConfig
   const SConfig& config = SConfig::GetInstance();
@@ -240,10 +238,11 @@ Java_org_dolphinemu_dolphinemu_features_input_model_controlleremu_EmulatedContro
     return JNI_FALSE;
 
   Common::IniFile game_ini = config.LoadGameIni();
+  const std::string key =
+      fmt::format("{}Profile{}", EmulatedControllerFromJava(env, obj)->GetConfig()->GetProfileKey(),
+                  controller_index + 1);
   std::string profile;
-  return static_cast<jboolean>(game_ini.GetOrCreateSection("Controls")
-                                   ->Get(fmt::format("PadProfile{}", controller_index + 1),
-                                         &profile) &&
+  return static_cast<jboolean>(game_ini.GetOrCreateSection("Controls")->Get(key, &profile) &&
                                !profile.empty());
 }
 
@@ -259,6 +258,21 @@ Java_org_dolphinemu_dolphinemu_features_input_model_controlleremu_EmulatedContro
     JNIEnv* env, jclass, jint controller_index)
 {
   return EmulatedControllerToJava(env, Wiimote::GetConfig()->GetController(controller_index));
+}
+
+JNIEXPORT jdoubleArray JNICALL
+Java_org_dolphinemu_dolphinemu_features_input_model_controlleremu_EmulatedController_getWiimotePointerPosition(
+    JNIEnv* env, jclass, jint controller_index)
+{
+  const auto lock = ControllerEmu::EmulatedController::GetStateLock();
+  const auto* const cursor = static_cast<ControllerEmu::Cursor*>(
+      Wiimote::GetWiimoteGroup(controller_index, WiimoteEmu::WiimoteGroup::Point));
+  const auto position = cursor->GetPosition();
+
+  const jdouble values[] = {position.x, position.y};
+  jdoubleArray result = env->NewDoubleArray(2);
+  env->SetDoubleArrayRegion(result, 0, 2, values);
+  return result;
 }
 
 JNIEXPORT jobject JNICALL

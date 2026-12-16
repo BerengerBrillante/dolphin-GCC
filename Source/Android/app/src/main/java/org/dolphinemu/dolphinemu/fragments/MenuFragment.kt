@@ -20,6 +20,7 @@ import org.dolphinemu.dolphinemu.R
 import org.dolphinemu.dolphinemu.activities.EmulationActivity
 import org.dolphinemu.dolphinemu.databinding.FragmentIngameMenuBinding
 import org.dolphinemu.dolphinemu.features.settings.model.AchievementModel
+import org.dolphinemu.dolphinemu.features.input.model.GccVirtualPads
 import org.dolphinemu.dolphinemu.features.settings.model.BooleanSetting
 import org.dolphinemu.dolphinemu.features.settings.model.IntSetting
 import org.dolphinemu.dolphinemu.utils.InsetsHelper
@@ -60,6 +61,10 @@ class MenuFragment : Fragment(), View.OnClickListener {
             binding.menuRefreshWiimotes.visibility = View.GONE
             binding.menuSkylanders.visibility = View.GONE
             binding.menuInfinityBase.visibility = View.GONE
+        }
+
+        if (!requireArguments().getBoolean(KEY_WII, true) || !GccVirtualPads.hasWiiPads()) {
+            binding.menuGccWiiType.visibility = View.GONE
         }
 
         if (!BooleanSetting.MAIN_EMULATE_SKYLANDER_PORTAL.boolean) {
@@ -194,6 +199,10 @@ class MenuFragment : Fragment(), View.OnClickListener {
             buttonsActionsMap.append(
                 R.id.menu_refresh_wiimotes,
                 EmulationActivity.MENU_ACTION_REFRESH_WIIMOTES
+            )
+            buttonsActionsMap.append(
+                R.id.menu_gcc_wii_type,
+                EmulationActivity.MENU_ACTION_GCC_WII_TYPE
             )
             buttonsActionsMap.append(
                 R.id.menu_change_disc,

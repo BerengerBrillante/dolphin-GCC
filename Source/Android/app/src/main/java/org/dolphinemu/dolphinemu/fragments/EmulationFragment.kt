@@ -22,13 +22,16 @@ import org.dolphinemu.dolphinemu.databinding.FragmentEmulationBinding
 import org.dolphinemu.dolphinemu.features.netplay.NetplayManager
 import org.dolphinemu.dolphinemu.features.settings.model.BooleanSetting
 import org.dolphinemu.dolphinemu.features.settings.model.Settings
+import org.dolphinemu.dolphinemu.features.input.model.GccVirtualPads
 import org.dolphinemu.dolphinemu.overlay.InputOverlay
+import org.dolphinemu.dolphinemu.overlay.PointerCalibrationView
 import org.dolphinemu.dolphinemu.utils.AfterDirectoryInitializationRunner
 import org.dolphinemu.dolphinemu.utils.Log
 import java.io.File
 
 class EmulationFragment : Fragment(), SurfaceHolder.Callback {
     private var inputOverlay: InputOverlay? = null
+    private var pointerCalibrationView: PointerCalibrationView? = null
 
     private var gamePaths: Array<String>? = null
     private var riivolution = false
@@ -98,6 +101,10 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
 
     override fun onDestroyView() {
         super.onDestroyView()
+        if (pointerCalibrationView != null) {
+            GccVirtualPads.stopPointerCalibration()
+            pointerCalibrationView = null
+        }
         _binding = null
     }
 
@@ -183,6 +190,21 @@ class EmulationFragment : Fragment(), SurfaceHolder.Callback {
     fun stopConfiguringControls() {
         binding.doneControlConfig?.visibility = View.GONE
         inputOverlay?.editMode = false
+    }
+
+    fun startPointerCalibration() {
+        stopPointerCalibration()
+        GccVirtualPads.startPointerCalibration()
+        val layout = binding.root as ViewGroup
+        pointerCalibrationView =
+            PointerCalibrationView(requireContext()) { stopPointerCalibration() }
+                .also { layout.addView(it) }
+    }
+
+    private fun stopPointerCalibration() {
+        GccVirtualPads.stopPointerCalibration()
+        pointerCalibrationView?.let { (binding.root as ViewGroup).removeView(it) }
+        pointerCalibrationView = null
     }
 
     val isConfiguringControls: Boolean

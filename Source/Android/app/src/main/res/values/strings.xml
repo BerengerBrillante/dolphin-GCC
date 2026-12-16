@@ -833,7 +833,19 @@ It can efficiently compress both junk data and encrypted Wii data.
 
     <!-- GameCube Gamepad Types -->
     <string name="gcc_virtual_pads">Gaming Control Center</string>
-    <string name="gcc_virtual_pads_description">Automatically assigns the Virtual-P1 to Virtual-P4 controllers of Gaming Control Center to ports 1 to 4. Your own mappings come back when they are disconnected.</string>
+    <string name="gcc_virtual_pads_description">Automatically assigns the Virtual-P1 to Virtual-P4 controllers of Gaming Control Center to GameCube ports and Wii Remotes 1 to 4. Your own mappings come back when they are disconnected.</string>
+    <string name="gcc_wii_type">Wii Controller Type</string>
+    <string name="gcc_wii_type_nunchuk">Wii Remote and Nunchuk</string>
+    <string name="gcc_wii_type_remote">Wii Remote alone</string>
+    <string name="gcc_wii_type_sideways">Sideways Wii Remote</string>
+    <string name="gcc_wii_type_classic">Classic Controller</string>
+    <string name="gcc_pointer_calibration">Calibrate Pointer</string>
+    <string name="gcc_pointer_calibration_center">Move the pointer of the game onto the target with the right stick or by touch, then press OK. (1/2)</string>
+    <string name="gcc_pointer_calibration_corner">Now do the same with this target. (2/2)</string>
+    <string name="gcc_pointer_calibration_default">Use Default</string>
+    <string name="gcc_pointer_calibration_done">Pointer calibrated for this game</string>
+    <string name="gcc_pointer_calibration_failed">The pointer wasn\'t on the targets, nothing was changed</string>
+    <string name="gcc_pointer_calibration_unavailable">The pointer can only be calibrated with a Wii Remote controlled by Gaming Control Center</string>
     <string name="gcpad_disabled">None</string>
     <string name="gcpad_emulated">Standard Controller</string>
     <string name="gcpad_keyboard">Keyboard Controller</string>

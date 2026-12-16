@@ -95,16 +95,39 @@ Cursor::StateData Cursor::GetState(const bool adjusted)
 Cursor::StateData Cursor::GetState(const bool adjusted,
                                    const ControllerEmu::InputOverrideFunction& override_func)
 {
-  StateData state = GetState(adjusted);
   if (!override_func)
-    return state;
+    return GetState(adjusted);
 
+  // Relative input has to continue from the overridden position (e.g. the last touched one),
+  // instead of jumping back to where it was before. The input is what tells whether the user is
+  // moving the cursor with the controller, since the position also changes because of the override
+  // itself.
+  if (adjusted && m_relative_setting.GetValue())
+  {
+    const ReshapeData input = GetReshapableState(true);
+    ApplyPositionOverride(override_func(name, X_INPUT_OVERRIDE, input.x), &m_last_x_override,
+                          &m_state.x);
+    ApplyPositionOverride(override_func(name, Y_INPUT_OVERRIDE, input.y), &m_last_y_override,
+                          &m_state.y);
+    return UpdateState(input);
+  }
+
+  StateData state = GetState(adjusted);
   if (const std::optional<ControlState> x_override = override_func(name, X_INPUT_OVERRIDE, state.x))
     state.x = *x_override;
   if (const std::optional<ControlState> y_override = override_func(name, Y_INPUT_OVERRIDE, state.y))
     state.y = *y_override;
 
   return state;
+}
+
+void Cursor::ApplyPositionOverride(std::optional<ControlState> position,
+                                   std::optional<ControlState>* last_position, ControlState* state)
+{
+  // Each position is only applied once, so that the cursor can still be recentered afterwards.
+  if (position.has_value() && position != *last_position)
+    *state = std::clamp(*position, -1.0, 1.0);
+  *last_position = position;
 }
 
 Cursor::StateData Cursor::UpdateState(Cursor::ReshapeData input)
